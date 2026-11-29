@@ -5,3 +5,6 @@ PKIDSS ABOUT_LATEST — upload this folder to your web host
 3. Keep works/cuntmom/velocity/index.html. That is the Terminal Velocity preview.
 4. Keep contact.php. It sends to work@pkidss.studio.
 5. Keep .htaccess. Optional: add the lines from htaccess-performance.txt to the end of it (then you don't need to upload that txt file).
+6. CRT effect testing: the site keeps the full curved-glass effect on devices that run it smoothly and
+   switches slow devices to a lighter version automatically. To preview on any device add ?crt=full or
+   ?crt=lite to the address (remembered in that browser); ?crt=auto goes back to automatic.
