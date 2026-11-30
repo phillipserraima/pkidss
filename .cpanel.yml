@@ -1,0 +1,8 @@
+---
+# cPanel "Deploy HEAD Commit": copies the site from the cPanel repo into the live folder.
+# Never touches server-only files in ~/pkidss (.htaccess, .well-known, backups).
+# Files deleted from the repo are not removed from the live site.
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/diskabpm/pkidss/
+    - /usr/bin/rsync -rlptO --exclude=.git --exclude=.cpanel.yml --exclude=.htaccess --exclude=.well-known --exclude=_backup --exclude=_backup_2 --exclude=__grok --exclude=/pkidss /home/diskabpm/repositories/pkidss/ $DEPLOYPATH
