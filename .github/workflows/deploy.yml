@@ -1,0 +1,65 @@
+# Deploys pkidss.studio whenever main changes.
+# Runs the same two steps as cPanel's Git Version Control page:
+# "Update from Remote" (pull main), then "Deploy HEAD Commit" (runs .cpanel.yml).
+#
+# Does nothing until these repository secrets exist (Settings → Secrets and variables → Actions):
+#   CPANEL_HOST   cPanel server hostname, e.g. server123.web-hosting.com (no https://, no port)
+#   CPANEL_USER   cPanel username
+#   CPANEL_TOKEN  cPanel API token (cPanel → Security → Manage API Tokens)
+name: Deploy to pkidss.studio
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+      CPANEL_USER: ${{ secrets.CPANEL_USER }}
+      CPANEL_TOKEN: ${{ secrets.CPANEL_TOKEN }}
+      REPO_ROOT: /home/diskabpm/repositories/pkidss
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip when the cPanel secrets are not set
+        if: env.CPANEL_HOST == '' || env.CPANEL_USER == '' || env.CPANEL_TOKEN == ''
+        run: echo "::notice::Auto-deploy is off. Add CPANEL_HOST, CPANEL_USER and CPANEL_TOKEN repository secrets to turn it on."
+
+      - name: Pull main on the server (Update from Remote)
+        if: env.CPANEL_HOST != '' && env.CPANEL_USER != '' && env.CPANEL_TOKEN != ''
+        run: |
+          set -euo pipefail
+          r=$(curl -sS --fail-with-body -G "https://$CPANEL_HOST:2083/execute/VersionControl/update" \
+                -H "Authorization: cpanel $CPANEL_USER:$CPANEL_TOKEN" \
+                --data-urlencode "repository_root=$REPO_ROOT" --data-urlencode "branch=main")
+          echo "$r" | jq '{status, errors, head: .data.last_update.identifier}'
+          [ "$(echo "$r" | jq -r .status)" = 1 ] || { echo "::error::Update from Remote failed"; exit 1; }
+
+      - name: Deploy HEAD commit
+        if: env.CPANEL_HOST != '' && env.CPANEL_USER != '' && env.CPANEL_TOKEN != ''
+        run: |
+          set -euo pipefail
+          r=$(curl -sS --fail-with-body -G "https://$CPANEL_HOST:2083/execute/VersionControlDeployment/create" \
+                -H "Authorization: cpanel $CPANEL_USER:$CPANEL_TOKEN" \
+                --data-urlencode "repository_root=$REPO_ROOT")
+          echo "$r" | jq '{status, errors, deploy_id: .data.deploy_id}'
+          [ "$(echo "$r" | jq -r .status)" = 1 ] || { echo "::error::Deploy HEAD Commit failed"; exit 1; }
+
+      - name: Check the live site serves this commit
+        if: env.CPANEL_HOST != '' && env.CPANEL_USER != '' && env.CPANEL_TOKEN != ''
+        run: |
+          want=$(grep -ao 'index-Sfrz4l8-[^"]*\.js' index.html | head -1)
+          for i in $(seq 1 12); do
+            got=$(curl -s -H 'Cache-Control: no-cache' "https://pkidss.studio/?v=$GITHUB_SHA" | grep -ao 'index-Sfrz4l8-[^"]*\.js' | head -1 || true)
+            [ "$got" = "$want" ] && { echo "Live site serves $got"; exit 0; }
+            sleep 10
+          done
+          echo "::warning::Live site serves '$got', expected '$want' (deploy may still be running)"
