@@ -2,7 +2,7 @@
 # Runs the same two steps as cPanel's Git Version Control page:
 # "Update from Remote" (pull main), then "Deploy HEAD Commit" (runs .cpanel.yml).
 #
-# Needs these repository secrets (Settings → Secrets and variables → Actions):
+# Does nothing until these repository secrets exist (Settings → Secrets and variables → Actions):
 #   CPANEL_HOST   cPanel server hostname, e.g. server123.web-hosting.com (no https://, no port)
 #   CPANEL_USER   cPanel username
 #   CPANEL_TOKEN  cPanel API token (cPanel → Security → Manage API Tokens)
@@ -29,13 +29,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check secrets
-        run: |
-          for v in CPANEL_HOST CPANEL_USER CPANEL_TOKEN; do
-            [ -n "${!v}" ] || { echo "::error::Missing repository secret $v"; exit 1; }
-          done
+      - name: Skip when the cPanel secrets are not set
+        if: env.CPANEL_HOST == '' || env.CPANEL_USER == '' || env.CPANEL_TOKEN == ''
+        run: echo "::notice::Auto-deploy is off. Add CPANEL_HOST, CPANEL_USER and CPANEL_TOKEN repository secrets to turn it on."
 
       - name: Pull main on the server (Update from Remote)
+        if: env.CPANEL_HOST != '' && env.CPANEL_USER != '' && env.CPANEL_TOKEN != ''
         run: |
           set -euo pipefail
           r=$(curl -sS --fail-with-body -G "https://$CPANEL_HOST:2083/execute/VersionControl/update" \
@@ -45,6 +44,7 @@ jobs:
           [ "$(echo "$r" | jq -r .status)" = 1 ] || { echo "::error::Update from Remote failed"; exit 1; }
 
       - name: Deploy HEAD commit
+        if: env.CPANEL_HOST != '' && env.CPANEL_USER != '' && env.CPANEL_TOKEN != ''
         run: |
           set -euo pipefail
           r=$(curl -sS --fail-with-body -G "https://$CPANEL_HOST:2083/execute/VersionControlDeployment/create" \
@@ -54,6 +54,7 @@ jobs:
           [ "$(echo "$r" | jq -r .status)" = 1 ] || { echo "::error::Deploy HEAD Commit failed"; exit 1; }
 
       - name: Check the live site serves this commit
+        if: env.CPANEL_HOST != '' && env.CPANEL_USER != '' && env.CPANEL_TOKEN != ''
         run: |
           want=$(grep -ao 'index-Sfrz4l8-[^"]*\.js' index.html | head -1)
           for i in $(seq 1 12); do
