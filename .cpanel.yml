@@ -5,4 +5,4 @@
 deployment:
   tasks:
     - export DEPLOYPATH=/home/diskabpm/pkidss/
-    - /usr/bin/rsync -rlptO --exclude=.git --exclude=.cpanel.yml --exclude=.htaccess --exclude=.well-known --exclude=_backup --exclude=_backup_2 --exclude=__grok --exclude=/pkidss /home/diskabpm/repositories/pkidss/ $DEPLOYPATH
+    - /usr/bin/rsync -rlptO --exclude=.git --exclude=.github --exclude=.cpanel.yml --exclude=.htaccess --exclude=.well-known --exclude=_backup --exclude=_backup_2 --exclude=__grok --exclude=/pkidss /home/diskabpm/repositories/pkidss/ $DEPLOYPATH
